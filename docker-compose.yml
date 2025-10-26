@@ -1,0 +1,51 @@
+version: "3.9"
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: aithronix-payment-db
+    environment:
+      POSTGRES_DB: aithronix-payment
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5435:5432"
+    volumes:
+      - paymentdata:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - app-network
+
+  payment-service:
+    build:
+      context: ../   # parent folder
+      dockerfile: aithronix-payment/Dockerfile
+    container_name: aithronix-payment
+    ports:
+      - "8084:8084"
+      - "5008:5005"
+    environment:
+      JAVA_TOOL_OPTIONS: "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/aithronix-payment
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SPRING_DATA_REDIS_HOST: redis-stack-server
+      SPRING_DATA_REDIS_PORT: 6379
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - app-network
+    volumes:
+      - ./src:/app/src
+
+volumes:
+  paymentdata:
+
+networks:
+  app-network:
+    external: true
